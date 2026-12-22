@@ -9,6 +9,8 @@ decile diagnostic in section 6 shows that number is mostly one decile, and that
 the model's ranking is **inverted at the bottom**. Working out why is the
 substance of the project.
 
+**Full findings:** [REPORT.md](REPORT.md)
+
 ---
 
 ## The question
@@ -162,7 +164,9 @@ The control model trains on 15% of rows against a 0.29% base rate — roughly
 near 1 on almost no evidence. Differencing two such probabilities turns that
 noise into a confident-looking uplift of +0.71 or −0.78, on an outcome whose
 true average effect is 0.115 pp. Section 9 tests this by clipping both models
-to their [0.1, 99.9] percentile band and re-scoring.
+to their [0.1, 99.9] percentile band and re-scoring. The result was mixed: AUUC
+rose from 1,275 to 1,362 and decile 9's actual uplift fell from 0.172 to
+0.148 pp, but the decile ordering did not improve.
 
 ## Next steps
 

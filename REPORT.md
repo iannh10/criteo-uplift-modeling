@@ -22,6 +22,9 @@ users who essentially never do. That is conversion propensity, not
 incrementality, and the two coincide here only because the relative treatment
 effect happens to be roughly constant across the population.
 
+Clipping extreme probabilities raised AUUC to 1,362 and shrank the bottom-decile
+inversion, but did not improve the decile ordering (section 4).
+
 The practical consequence: a targeting rule built on this model's ordering
 would be beaten by one that simply targets its top *and bottom* deciles.
 
@@ -219,12 +222,26 @@ The control model trains on 15% of rows against a 0.29% base rate — roughly
 on a probability near 0 or near 1 on almost no evidence. Differencing two such
 probabilities converts that noise into a confident-looking uplift of ±0.7.
 
-Section 9 of the notebook tests this directly by winsorizing both models'
-probabilities to their [0.1, 99.9] percentile band and re-scoring with the same
-Qini and decile code. **This experiment has not yet been run; the result will be
-recorded here.** If the inversion shrinks, the extremes were the problem. If it
-does not, the T-learner difference itself is the wrong estimator for an outcome
-this rare, and clipping will not rescue it.
+### Clipping experiment (notebook section 9)
+
+Both models' probabilities were winsorized to their [0.1, 99.9] percentile band,
+then re-scored with the same Qini and decile code. This changed the score of
+10,301 test rows (0.25%).
+
+| Metric | Baseline | Clipped |
+| --- | ---: | ---: |
+| AUUC | 1,275.4 | 1,361.6 |
+| Decile 0 actual uplift | 0.693 pp | 0.705 pp |
+| Decile 9 actual uplift | 0.172 pp | 0.148 pp |
+| Incremental conversions, decile 0 | 2,510 | 2,552 |
+| Incremental conversions, decile 9 | 614 | 527 |
+| Rank correlation, decile vs actual uplift (ideal −1) | −0.25 | −0.25 |
+
+**The result is mixed.** The bottom-decile inversion shrank and AUUC rose about
+7%, but the decile ordering did not improve, and decile 9 is still the second-best
+decile. Extreme probabilities explain part of the problem, not all of it.
+The differences are small and have no confidence intervals. Stronger clipping
+levels (1% and 5%) have not been tried.
 
 ---
 
