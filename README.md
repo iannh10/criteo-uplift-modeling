@@ -9,6 +9,9 @@ decile diagnostic in section 6 shows that number is mostly one decile, and that
 the model's ranking is **inverted at the bottom**. Working out why is the
 substance of the project.
 
+A neural network (TARNet, section 10) then scored an AUUC of 1,858 on the same
+test set and largely removed that inversion.
+
 **Full findings:** [REPORT.md](REPORT.md)
 
 ---
@@ -50,7 +53,7 @@ separate leak that let features identify the advertiser.
 
 | File | Role |
 | --- | --- |
-| `Criteo_Neural_Network_Training.ipynb` | The full pipeline, sections 1–9 |
+| `Criteo_Neural_Network_Training.ipynb` | The full pipeline, sections 1–10 |
 | `uplift_dashboard.py` | Builds a standalone HTML dashboard from the results |
 | `uplift_dashboard.html` | Generated output — open in any browser |
 
@@ -60,9 +63,11 @@ separate leak that let features identify the advertiser.
 bottom; every section depends only on the ones above it.
 
 ```bash
-pip install numpy pandas scipy scikit-learn lightgbm matplotlib
+pip install numpy pandas scipy scikit-learn lightgbm matplotlib torch
 jupyter lab Criteo_Neural_Network_Training.ipynb
 ```
+
+On macOS, LightGBM also needs `brew install libomp`.
 
 Loading all 14M rows peaks around 4 GB during the CSV parse. On a 16 GB machine
 that is fine; below that, pass `nrows=2_000_000` to `read_csv` in section 1.
@@ -168,6 +173,24 @@ to their [0.1, 99.9] percentile band and re-scoring. The result was mixed: AUUC
 rose from 1,275 to 1,362 and decile 9's actual uplift fell from 0.172 to
 0.148 pp, but the decile ordering did not improve.
 
+## Neural network comparison
+
+**10 — TARNet.** Shared layers feed two outcome heads, one per treatment arm,
+written in PyTorch. Same test set and Qini code as above.
+
+| Metric | LightGBM T-learner | TARNet |
+| --- | ---: | ---: |
+| AUUC | 1,275.4 | **1,858.0** |
+| Decile 0 actual uplift | 0.693 pp | 0.826 pp |
+| Decile 9 actual uplift | 0.172 pp | 0.003 pp |
+| Incremental conversions, decile 0 | 2,510 | 2,991 |
+| Incremental conversions, decile 9 | 614 | 11 |
+| Rank correlation, decile vs actual uplift (ideal −1) | −0.25 | −0.84 |
+
+This is one split and one seed with no confidence intervals, and the LightGBM
+baseline was not tuned. It shows that TARNet beat *this* T-learner, not that
+neural networks beat gradient boosting in general.
+
 ## Next steps
 
 - **Rerun on `visit`** (4.70% base rate instead of 0.29%). Most of this is
@@ -178,10 +201,8 @@ rose from 1,275 to 1,362 and decile 9's actual uplift fell from 0.172 to
   probabilities, which is precisely the failure mode above.
 - **Bootstrap the Qini curve.** With conversion this rare, the curve needs
   confidence bands before any of these numbers should be quoted as precise.
-- **Neural baseline (TARNet / DragonNet).** Shared representation with two
-  outcome heads. Worth attempting only after the gradient-boosted baseline is
-  trustworthy — on tabular data of this shape it may well not win, and
-  documenting that is a legitimate result.
+- **Stress-test the TARNet result.** Several seeds and a tuned LightGBM
+  baseline, then possibly DragonNet.
 
 ## License and citation
 

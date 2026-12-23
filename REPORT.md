@@ -1,7 +1,7 @@
 # Uplift Modeling on the Criteo Incrementality Dataset
 
-**Findings report** · T-learner baseline, Qini evaluation, and a decile diagnostic
-that contradicts the headline metric.
+**Findings report** · T-learner baseline, Qini evaluation, a decile diagnostic
+that contradicts the headline metric, and a neural network comparison.
 
 For setup and how to run the code, see [README.md](README.md).
 
@@ -27,6 +27,9 @@ inversion, but did not improve the decile ordering (section 4).
 
 The practical consequence: a targeting rule built on this model's ordering
 would be beaten by one that simply targets its top *and bottom* deciles.
+
+A neural network (TARNet) on the same test set scored an **AUUC of 1,858** and
+largely removed the inversion (section 4). This is a single run.
 
 ---
 
@@ -243,6 +246,37 @@ decile. Extreme probabilities explain part of the problem, not all of it.
 The differences are small and have no confidence intervals. Stronger clipping
 levels (1% and 5%) have not been tried.
 
+### Neural network comparison (notebook section 10)
+
+A TARNet in PyTorch: two shared layers of 128 units, then one 64-unit head per
+treatment arm, with each row training only the head for its own arm. Features
+were standardized using training rows only. It was fit on 8,807,143 rows, with
+978,571 more held out of the training set for early stopping (best validation
+loss at epoch 10, stopped after 13). The test set is the same one used above.
+
+| Metric | LightGBM T-learner | TARNet |
+| --- | ---: | ---: |
+| AUUC | 1,275.4 | **1,858.0** |
+| Decile 0 actual uplift | 0.693 pp | 0.826 pp |
+| Decile 9 actual uplift | 0.172 pp | 0.003 pp |
+| Incremental conversions, decile 0 | 2,510 | 2,991 |
+| Incremental conversions, decile 9 | 614 | 11 |
+| Rank correlation, decile vs actual uplift (ideal −1) | −0.25 | −0.84 |
+
+**The bottom-decile inversion is essentially gone.** The top decile captures
+about 19% more incremental conversions than the T-learner's, and decile 9 falls
+from second best to near zero. The ordering is much closer to monotonic, though
+small wobbles remain among the low deciles, where counts are tiny.
+
+A plausible reason is that the shared layers learn from both arms, so the small
+control arm no longer has to learn its own representation. This was not tested
+directly. The top decile still has a high control conversion rate (1.84%), so
+the ranking still overlaps heavily with conversion propensity.
+
+This is one split and one seed with no confidence intervals, and the LightGBM
+baseline was not tuned. It shows that TARNet beat *this* T-learner, not that
+neural networks beat gradient boosting in general.
+
 ---
 
 ## 5. Limitations
@@ -254,8 +288,8 @@ levels (1% and 5%) have not been tried.
   it does, none of these figures should be quoted as precise.
 - **Single split, single seed.** One 70/30 split at `random_state=42`. No
   cross-validation and no seed sensitivity check.
-- **No hyperparameter search.** LightGBM runs at hand-set defaults, identical
-  for both arms. The control model, training on a sixth of the data, plausibly
+- **No hyperparameter search.** LightGBM and TARNet both use hand-set values.
+  LightGBM's are identical for both arms. The control model, training on a sixth of the data, plausibly
   needs different regularization than the treated model.
 - **Conversion only.** The denser `visit` outcome has not been modeled.
 - **Dataset-specific.** Criteo's 85/15 split and feature anonymization are not
@@ -275,10 +309,8 @@ In order of expected payoff:
    probabilities, which is precisely the failure mode identified above.
 3. **Bootstrap the Qini curve** — confidence bands, so the decile comparisons
    can be interpreted rather than eyeballed.
-4. **Neural baseline (TARNet / DragonNet)** — shared representation, two
-   outcome heads. Worth attempting only after the gradient-boosted baseline is
-   trustworthy. On tabular data of this shape it may well not beat LightGBM, and
-   documenting that is a legitimate result.
+4. **Stress-test the TARNet result** — several seeds, and a tuned LightGBM
+   baseline. DragonNet is a possible follow-up.
 
 ---
 
@@ -286,7 +318,8 @@ In order of expected payoff:
 
 Every figure in this report comes from `Criteo_Neural_Network_Training.ipynb`,
 run top to bottom on the full 13,979,592-row dataset with `random_state=42`.
-Section numbers in the text refer to that notebook. The generated
+Section numbers in the text refer to that notebook. TARNet was trained on an
+Apple GPU (MPS), so its figures may differ slightly between runs and machines. The generated
 `uplift_dashboard.html` presents the same results interactively.
 
 ## License and citation
